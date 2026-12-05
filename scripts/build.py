@@ -27,6 +27,7 @@ FULL_MAX_WIDTH = 1300
 IMAGE_RE = re.compile(r"^[a-z0-9][a-z0-9-]*\.jpg$")
 AUDIO_RE = re.compile(r"^[0-9]{3}\.mp3$")
 DATE_RE = re.compile(r"^(\d{4})年(\d{1,2})月(\d{1,2})日$")
+ILLUSTRATION_NOTE_PREFIX = "挿絵は"
 
 FONT_LINKS = """<link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -118,6 +119,32 @@ def make_thumb(src: Path, dest: Path) -> tuple[int, int]:
         return image.width, image.height
 
 
+def optional_image_credit(episode: dict, where: str) -> str | None:
+    """挿絵の断りがサイト共通と違う回だけ image_credit を書く。"""
+    if "image_credit" not in episode or episode.get("image_credit") is None:
+        return None
+    credit = episode.get("image_credit")
+    if not isinstance(credit, str) or not credit.strip():
+        fail(f"{where} の image_credit が空です。共通の挿絵注記でよい回は image_credit を書かないでください。")
+    return credit.strip()
+
+
+def illustration_note_index(notes: list[str]) -> int | None:
+    indexes = [index for index, note in enumerate(notes) if note.startswith(ILLUSTRATION_NOTE_PREFIX)]
+    if len(indexes) > 1:
+        fail("site.notes の「挿絵は」で始まる注記は1件にしてください。回ごとの image_credit はその1件だけを差し替えます。")
+    return indexes[0] if indexes else None
+
+
+def notes_for_episode(site: dict, episode: dict) -> list[str]:
+    credit = episode.get("image_credit")
+    if not credit:
+        return site["notes"]
+    notes = list(site["notes"])
+    notes[site["illustration_note_index"]] = credit
+    return notes
+
+
 def optional_audio(episode: dict, number: int, where: str) -> str | None:
     """読み上げがない回は audio を書かない。ある回は audio/NNN.mp3 を指す。"""
     if "audio" not in episode or episode.get("audio") is None:
@@ -165,6 +192,8 @@ def validate(data: dict) -> tuple[dict, list[dict]]:
     for index, note in enumerate(notes, start=1):
         if not isinstance(note, str) or not note.strip():
             fail(f"site.notes の {index} 件目が空です。")
+    clean_notes = [note.strip() for note in notes]
+    illustration_index = illustration_note_index(clean_notes)
     seen: set[int] = set()
     prepared: list[dict] = []
     for episode in episodes:
@@ -202,6 +231,12 @@ def validate(data: dict) -> tuple[dict, list[dict]]:
             )
         source = require_str(episode, "source", where)
         image_alt = require_str(episode, "imageAlt", where)
+        image_credit = optional_image_credit(episode, where)
+        if image_credit and illustration_index is None:
+            fail(
+                f"{where} に image_credit がありますが、site.notes に「挿絵は」で始まる注記がありません。"
+                "差し替える共通の挿絵注記を site.notes に1件書いてください。"
+            )
         audio_name = optional_audio(episode, number, where)
         daily = require_str(episode, "daily", where)
         blocks = episode.get("blocks")
@@ -235,6 +270,7 @@ def validate(data: dict) -> tuple[dict, list[dict]]:
                 "iso": iso_date(date, where),
                 "image": image_name,
                 "image_alt": image_alt,
+                "image_credit": image_credit,
                 "source": source,
                 "audio": audio_name,
                 "daily": daily,
@@ -253,7 +289,8 @@ def validate(data: dict) -> tuple[dict, list[dict]]:
     site = {
         "title": site["title"].strip(),
         "url": url.rstrip("/"),
-        "notes": [note.strip() for note in notes],
+        "notes": clean_notes,
+        "illustration_note_index": illustration_index,
     }
     return site, ordered
 
@@ -464,7 +501,7 @@ def render_episode(site: dict, episode: dict) -> str:
       </div>
     </article>
   </main>
-{render_notes(site["notes"])}
+{render_notes(notes_for_episode(site, episode))}
 </body>
 </html>
 """
@@ -605,8 +642,17 @@ def verify(site: dict, episodes: list[dict], index_html: str, pages: dict[int, s
         assert_contains(page, episode["source"], f"第{episode['number']}回の出典")
         assert_contains(page, episode["daily"], f"第{episode['number']}回の暮らしのひとこと")
         assert_contains(page, "暮らしのひとこと", f"第{episode['number']}回の暮らしの見出し")
-        for note in site["notes"]:
+        for note in notes_for_episode(site, episode):
             assert_contains(page, note, f"第{episode['number']}回の注記")
+        credit = episode.get("image_credit")
+        illustration_index = site["illustration_note_index"]
+        if credit and illustration_index is not None:
+            default_note = site["notes"][illustration_index]
+            if credit != default_note and f"<li>{esc(default_note)}</li>" in page:
+                fail(
+                    f"第{episode['number']}回は image_credit があるので、"
+                    "共通の挿絵注記の代わりに、その回の文を出してください。"
+                )
         talk = page.split('class="talk"', 1)[1].split('class="daily"', 1)[0]
         header = page.split('class="talk"', 1)[0]
         if "episode-source" not in header or esc(episode["source"]) not in header:
