@@ -24,13 +24,15 @@ python3 -m http.server 8000
 
 ファイル名は半角の英数字とハイフンだけにし、拡張子は `.jpg` にします。例: `images/05-example.jpg`
 
-幅はおよそ 1200px にしてください。それより大きい写真は、次で縮小・圧縮します。
+幅は 1300px 以下にしてください。目安はおよそ 1200px です（Grok Imagine の挿絵は 1152×864 が多いです）。挿絵の C2PA の来歴は、再エンコードや再保存をすると消えます。縮小も圧縮もせず、JPEG のバイト列をそのまま置いてください。
+
+幅が 1300px 以下の JPEG なら、ファイルを `images/` にコピーするだけで構いません。次のコマンドも、条件を満たす JPEG だけを再エンコードせずコピーします。
 
 ```bash
 python3 scripts/optimize_image.py 元の画像.jpg images/05-example.jpg
 ```
 
-幅がすでに 1200px 前後なら、その JPEG を `images/` に置くだけで構いません。1300px を超えていると、次の生成でエラーになります。
+幅が 1300px を超える JPEG や、JPEG 以外のファイルでは、このコマンドは変換せずエラーで止まります。幅 1300px 以下の JPEG を用意してから、もう一度コピーしてください。1300px を超えたファイルを `images/` に置くと、次の生成でもエラーになります。
 
 ### 2. 読み上げ音声があれば `audio/` に置く
 
@@ -111,6 +113,8 @@ python3 scripts/build.py
 
 `index.html` と `episodes/*.html` は手で編集しないでください。直したい文章は `data/episodes.json` を編集して、もう一度 `python3 scripts/build.py` を実行します。
 
+`images/` にある原寸の JPEG は、寸法を読むだけで書き換えません。再エンコードすると C2PA の来歴が消えるためです。一覧用の縮小画像だけを `images/thumbs/` に作ります。サムネイル側に来歴は付きません。
+
 ### 5. ブラウザで確認する
 
 `python3 -m http.server 8000` で開き、少なくとも次を見ます。
@@ -148,11 +152,11 @@ push すると GitHub Actions が、HTML が `data/episodes.json` から作り�
 | ファイル | 役割 |
 | --- | --- |
 | `data/episodes.json` | 法話の原本。普段編集するのはここだけ。 |
-| `scripts/build.py` | JSON から HTML とサムネイルを作る。 |
-| `scripts/optimize_image.py` | 大きい挿絵を幅およそ 1200px の JPEG にする。 |
+| `scripts/build.py` | JSON から HTML とサムネイルを作る。原寸の JPEG は書き換えない。 |
+| `scripts/optimize_image.py` | 幅 1300px 以下の JPEG を、再エンコードせず `images/` にコピーする。C2PA の来歴を消さない。上限を超えるとエラーで止まる。 |
 | `index.html` | 一覧。生成物。 |
 | `episodes/001.html` など | 各回のページ。生成物。 |
-| `images/` | 各回の挿絵（およそ 1200px）。 |
+| `images/` | 各回の挿絵（幅 1300px 以下の JPEG）。再エンコードせず、C2PA を残す。 |
 | `audio/` | 各回の読み上げ（`001.mp3` のように回番号）。任意。 |
 | `images/thumbs/` | 一覧用の縮小画像。生成物。 |
 | `css/style.css` | 見た目。 |
