@@ -3,6 +3,8 @@
 
 公開そのものにこのスクリプトは不要です。生成済みの HTML を Cloudflare Pages が配信します。
 法話を追加・修正したときだけ実行してください。手順は README.md にあります。
+
+原寸の JPEG（images/ 直下）は寸法を読むだけで、保存し直しません。C2PA の来歴を残すためです。
 """
 
 from __future__ import annotations
@@ -104,6 +106,7 @@ def jpeg_size(path: Path) -> tuple[int, int]:
 
 
 def make_thumb(src: Path, dest: Path) -> tuple[int, int]:
+    """一覧用の縮小 JPEG だけを dest に書く。src の原寸ファイルは保存しない。"""
     try:
         from PIL import Image
     except ImportError:
@@ -226,8 +229,9 @@ def validate(data: dict) -> tuple[dict, list[dict]]:
         width, height = jpeg_size(image_path)
         if width > FULL_MAX_WIDTH:
             fail(
-                f"{where} の画像が広すぎます（{width}px）。次でおよそ1200pxにしてから置いてください。\n"
-                f"python3 scripts/optimize_image.py 元画像.jpg images/{image_name}"
+                f"{where} の画像が広すぎます（{width}px）。"
+                f"幅 {FULL_MAX_WIDTH}px 以下の JPEG を、再エンコードせず images/{image_name} に置いてください。\n"
+                "再エンコードすると C2PA の来歴が失われます。"
             )
         source = require_str(episode, "source", where)
         image_alt = require_str(episode, "imageAlt", where)
