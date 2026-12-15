@@ -353,6 +353,10 @@ def render_head(
         '  <meta name="format-detection" content="telephone=no">',
         f'  <link rel="canonical" href="{esc(canonical)}">',
         f'  <link rel="icon" href="{prefix}favicon.svg" type="image/svg+xml">',
+        f'  <link rel="manifest" href="{prefix}manifest.webmanifest">',
+        f'  <link rel="apple-touch-icon" href="{prefix}home-192.png">',
+        f'  <link rel="stylesheet" href="{prefix}home-add.css">',
+        f'  <script defer src="{prefix}home-add.js"></script>',
         f'  <link rel="stylesheet" href="{prefix}css/style.css">',
         "  " + FONT_LINKS.replace("\n", "\n  "),
         '  <meta property="og:locale" content="ja_JP">',
@@ -500,6 +504,7 @@ def render_episode(site: dict, episode: dict) -> str:
           <h2>暮らしのひとこと</h2>
           <p>{esc(episode["daily"])}</p>
         </aside>
+        <div id="home-add" hidden></div>
 {render_pager(episode)}
         <p class="back"><a href="../index.html">法話の一覧へ</a></p>
       </div>
